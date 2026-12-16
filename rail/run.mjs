@@ -3,7 +3,7 @@
 // Gates (all in Europe/London, weekday only):
 //   07:00-10:00  HML -> EUS
 //   16:00-19:00  EUS -> HML
-//   22:00-24:00  EUS -> HML (from 22:00 to the last train, only on nightDates)
+//   22:00-01:00  EUS -> HML (next day, until 01:00, only on nightDates)
 // Nothing is fetched, published or sent outside a window, on a weekend, on a
 // UK bank holiday, or on an `off:` date. Every gate has a test in run.test.mjs.
 //
@@ -24,15 +24,27 @@ import { makeSender } from './notify.mjs';
 export const WINDOWS = Object.freeze([
   { from: 'HML', to: 'EUS', start: 7 * 60, end: 10 * 60 },
   { from: 'EUS', to: 'HML', start: 16 * 60, end: 19 * 60 },
-  // Late-night Euston to Hemel Hempstead, 22:00 to the last train (one-off dates only).
-  { from: 'EUS', to: 'HML', night: true, start: 22 * 60, end: 24 * 60 },
+  // Late-night Euston to Hemel Hempstead, 22:00 to 01:00 next day (one-off dates only).
+  { from: 'EUS', to: 'HML', night: true, start: 22 * 60, end: 25 * 60 },
 ]);
 
 // The active direction window, or null when nothing should run.
+const DAY_MIN = 24 * 60;
+
+// The active window plus `day`: the London date the window belongs to (for a
+// window running past midnight that is the day before).
 export function windowFor(date) {
-  const { weekday, minutes } = londonNow(date);
+  const { weekday, minutes, date: day } = londonNow(date);
   if (weekday === 'Sat' || weekday === 'Sun') return null;
-  return WINDOWS.find((w) => minutes >= w.start && minutes < w.end) ?? null;
+  const direct = WINDOWS.find((w) => minutes >= w.start && minutes < w.end);
+  if (direct) return { ...direct, day };
+  // After midnight: a window whose end is past 24:00, from a weekday.
+  const prev = londonNow(new Date(date.getTime() - DAY_MIN * 60 * 1000));
+  if (prev.weekday === 'Sat' || prev.weekday === 'Sun') return null;
+  const late = WINDOWS.find(
+    (w) => w.end > DAY_MIN && prev.minutes + DAY_MIN >= w.start && prev.minutes + DAY_MIN < w.end,
+  );
+  return late ? { ...late, day: prev.date } : null;
 }
 
 // events: [{ date: 'YYYY-MM-DD', ... }] as returned by holidays.mjs.
@@ -69,7 +81,7 @@ export async function runOnce({
   const win = windowFor(now);
   if (!win) return { skipped: 'outside-window', messages: [] };
   // The late-night window is one-off: it only runs on the dates listed.
-  if (win.night && !(config.nightDates ?? []).includes(londonNow(now).date)) {
+  if (win.night && !(config.nightDates ?? []).includes(win.day)) {
     return { skipped: 'night-not-scheduled', messages: [] };
   }
   if (isBankHoliday(now, holidays)) return { skipped: 'bank-holiday', messages: [] };

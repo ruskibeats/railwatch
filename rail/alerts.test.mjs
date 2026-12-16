@@ -29,6 +29,17 @@ test('cancelled: one message, then never again', () => {
   assert.deepEqual(second.messages, []);
 });
 
+test('a 00:09 train seen at 23:50 is not treated as gone, so its delay alerts', () => {
+  const board = fixture();
+  board.services = [
+    { id: 'N1', std: '00:09', etd: '00:14', platform: '3', cancelled: false, delayReason: 'Crew', cancelReason: null },
+  ];
+  const r = decide({}, board, new Date('2026-11-23T23:50:00Z'));
+  assert.equal(r.messages.length, 1);
+  assert.equal(r.messages[0].kind, 'late');
+  assert.match(r.messages[0].text, /00:14, 5 min late/);
+});
+
 test('cancelled train gets no late or platform message too', () => {
   const board = fixture();
   board.services[0].cancelled = true;

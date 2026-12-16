@@ -157,8 +157,10 @@ export function decide(prevState, board, now) {
       continue;
     }
 
-    const stdMin = toMinutes(s.std);
-    const etdMin = toMinutes(s.etd);
+    // A post-midnight departure seen before midnight (23:50 sees 00:09) is tomorrow.
+    const wrap = (m) => (m !== null && m < nowMin - 12 * 60 ? m + 24 * 60 : m);
+    const stdMin = wrap(toMinutes(s.std));
+    const etdMin = wrap(toMinutes(s.etd));
     const isDelayedText = s.etd === 'Delayed';
     const isLate = isDelayedText || (stdMin !== null && etdMin !== null && etdMin - stdMin >= 5);
 

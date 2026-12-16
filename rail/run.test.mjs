@@ -59,13 +59,39 @@ test('weekday evening window is EUS to HML, 16:00 <= t < 19:00', () => {
   assert.equal(windowFor(new Date('2026-11-23T15:59:00Z')), null);
 });
 
-test('weekday night window is EUS to HML, 22:00 <= t < 24:00', () => {
+test('weekday night window is EUS to HML, 22:00 to 01:00 next day', () => {
   const w = windowFor(new Date('2026-11-23T22:00:00Z'));
   assert.equal(w.from, 'EUS');
   assert.equal(w.to, 'HML');
   assert.equal(w.night, true);
+  assert.equal(w.day, '2026-11-23');
   assert.equal(windowFor(new Date('2026-11-23T21:59:00Z')), null);
   assert.equal(windowFor(new Date('2026-11-23T23:59:00Z')).night, true);
+  // 00:39 on the 17th belongs to the 16th's night window.
+  const after = windowFor(new Date('2026-12-17T00:39:00Z'));
+  assert.equal(after.night, true);
+  assert.equal(after.day, '2026-12-16');
+  assert.equal(windowFor(new Date('2026-12-17T01:00:00Z')), null);
+});
+
+test('after-midnight poll runs when the previous day is in nightDates', async () => {
+  const body = {
+    crs: 'EUS', filtercrs: 'HML',
+    trainServices: [{ serviceID: 'N2', std: '00:39', etd: 'Cancelled' }],
+  };
+  const { impl } = fakeFetch(body);
+  const fs = memoryFs();
+  const sent = [];
+  const res = await runOnce({
+    now: new Date('2026-12-17T00:39:30Z'),
+    config: { ...CONFIG, nightDates: ['2026-12-16'] },
+    fetchImpl: impl,
+    readText: fs.readText,
+    writeText: fs.writeText,
+    send: async (t) => { sent.push(t); return true; },
+  });
+  assert.equal(res.window, 'EUS-HML-night');
+  assert.equal(res.messages.length, 1);
 });
 
 test('night poll fetches EUS->HML and uses its own publish/state key', async () => {
