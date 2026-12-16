@@ -59,20 +59,22 @@ test('weekday evening window is EUS to HML, 16:00 <= t < 19:00', () => {
   assert.equal(windowFor(new Date('2026-11-23T15:59:00Z')), null);
 });
 
-test('weekday night window is every departure from EUS, 22:00 <= t < 24:00', () => {
+test('weekday night window is EUS to HML, 22:00 <= t < 24:00', () => {
   const w = windowFor(new Date('2026-11-23T22:00:00Z'));
   assert.equal(w.from, 'EUS');
-  assert.equal(w.to, null);
+  assert.equal(w.to, 'HML');
+  assert.equal(w.night, true);
   assert.equal(windowFor(new Date('2026-11-23T21:59:00Z')), null);
-  assert.equal(windowFor(new Date('2026-11-23T23:59:00Z')).to, null);
+  assert.equal(windowFor(new Date('2026-11-23T23:59:00Z')).night, true);
 });
 
-test('night poll fetches every EUS departure (no destination filter) and names the destination', async () => {
+test('night poll fetches EUS->HML and uses its own publish/state key', async () => {
   const body = {
     crs: 'EUS',
+    filtercrs: 'HML',
     locationName: 'London Euston',
     trainServices: [
-      { serviceID: 'N1', std: '22:15', etd: 'Cancelled', destination: [{ locationName: 'Milton Keynes Central', crs: 'MKC' }] },
+      { serviceID: 'N1', std: '22:15', etd: 'Cancelled', destination: [{ locationName: 'Hemel Hempstead', crs: 'HML' }] },
     ],
   };
   const { impl, calls } = fakeFetch(body);
@@ -81,20 +83,19 @@ test('night poll fetches every EUS departure (no destination filter) and names t
   const send = async (t) => { sent.push(t); return true; };
 
   const res = await runOnce({
-    now: new Date('2026-11-23T22:05:00Z'),
-    config: { ...CONFIG, nightDates: ['2026-11-23'] },
+    now: new Date('2026-12-16T22:05:00Z'),
+    config: { ...CONFIG, nightDates: ['2026-12-16'] },
     fetchImpl: impl,
     readText: fs.readText,
     writeText: fs.writeText,
     send,
   });
 
-  assert.equal(res.window, 'EUS-ALL');
-  assert.match(calls[0], /\/EUS\?/);
-  assert.equal(calls[0].includes('filterCrs'), false);
-  assert.match(sent[0], /22:15 EUS→Milton Keynes Central cancelled/);
+  assert.equal(res.window, 'EUS-HML-night');
+  assert.match(calls[0], /filterCrs=HML/);
+  assert.match(sent[0], /22:15 EUS→HML cancelled/);
   const board = JSON.parse(fs.files.get('/srv/estate/publish/rail/board.json'));
-  assert.equal(board.directions['EUS-ALL'].services.length, 1);
+  assert.equal(board.directions['EUS-HML-night'].services.length, 1);
 });
 
 test('night window is skipped unless the date is listed in nightDates', async () => {

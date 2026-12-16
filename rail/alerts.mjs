@@ -130,7 +130,7 @@ export function decide(prevState, board, now) {
 
   const services = Array.isArray(board?.services) ? board.services : [];
   const from = board?.crs ?? '?';
-  const to = board?.filterCrs ?? null;
+  const to = board?.filterCrs ?? '?';
 
   const nextSent = {};
   const nextLast = {};
@@ -150,8 +150,7 @@ export function decide(prevState, board, now) {
 
   for (const [i, s] of services.entries()) {
     if (!s.id) continue;
-    // Unfiltered board (to null): name the train's own destination.
-    const label = `${s.std ?? '?'} ${from}\u2192${to ?? s.destinationName ?? '?'}`;
+    const label = `${s.std ?? '?'} ${from}\u2192${to}`;
 
     if (s.cancelled === true || s.etd === 'Cancelled') {
       emit(s.id, 'cancelled', 'cancelled', lines(`❌🚆 ${label} cancelled`, nextRunning(services, i), s.cancelReason));

@@ -3,7 +3,7 @@
 // Gates (all in Europe/London, weekday only):
 //   07:00-10:00  HML -> EUS
 //   16:00-19:00  EUS -> HML
-//   22:00-24:00  EUS -> any destination (from 22:00 to the last train)
+//   22:00-24:00  EUS -> HML (from 22:00 to the last train, only on nightDates)
 // Nothing is fetched, published or sent outside a window, on a weekend, on a
 // UK bank holiday, or on an `off:` date. Every gate has a test in run.test.mjs.
 //
@@ -24,8 +24,8 @@ import { makeSender } from './notify.mjs';
 export const WINDOWS = Object.freeze([
   { from: 'HML', to: 'EUS', start: 7 * 60, end: 10 * 60 },
   { from: 'EUS', to: 'HML', start: 16 * 60, end: 19 * 60 },
-  // Every departure from EUS, any destination, from 22:00 to the last train.
-  { from: 'EUS', to: null, start: 22 * 60, end: 24 * 60 },
+  // Late-night Euston to Hemel Hempstead, 22:00 to the last train (one-off dates only).
+  { from: 'EUS', to: 'HML', night: true, start: 22 * 60, end: 24 * 60 },
 ]);
 
 // The active direction window, or null when nothing should run.
@@ -68,14 +68,14 @@ export async function runOnce({
 } = {}) {
   const win = windowFor(now);
   if (!win) return { skipped: 'outside-window', messages: [] };
-  // The all-Euston night window is one-off: it only runs on the dates listed.
-  if (win.to === null && !(config.nightDates ?? []).includes(londonNow(now).date)) {
+  // The late-night window is one-off: it only runs on the dates listed.
+  if (win.night && !(config.nightDates ?? []).includes(londonNow(now).date)) {
     return { skipped: 'night-not-scheduled', messages: [] };
   }
   if (isBankHoliday(now, holidays)) return { skipped: 'bank-holiday', messages: [] };
   if (isOff(now, config.off ?? [])) return { skipped: 'off-date', messages: [] };
 
-  const key = `${win.from}-${win.to ?? 'ALL'}`;
+  const key = `${win.from}-${win.to}${win.night ? '-night' : ''}`;
 
   // Dedupe state and the 429/5xx cooldown share one file.
   const statePath = `${config.stateDir ?? '/var/lib/uclh-rail'}/alerts.json`;
@@ -203,7 +203,7 @@ async function main() {
   const stateDir = config.stateDir ?? '/var/lib/uclh-rail';
   const win = windowFor(now);
   // Tom only gets the one-off late-night Euston alerts, not the morning/evening ones.
-  const to = win.to === null ? [].concat(config.to, config.nightTo ?? []) : config.to;
+  const to = win.night ? [].concat(config.to, config.nightTo ?? []) : config.to;
   const send = makeSender({ ...(config.notify ?? {}), to, dry });
   // --dry must not record alerts as sent, or the real timer would skip them.
   const writeText = dry ? () => {} : defaultWrite;

@@ -31,21 +31,17 @@ function normalise(s) {
     delayReason: s?.delayReason ?? null,
     cancelReason: s?.cancelReason ?? null,
     operator: s?.operator ?? null,
-    destinationName: s?.destination?.[0]?.locationName ?? null,
   };
 }
 
 export async function getBoard({ from, to, fetchImpl = fetch } = {}) {
   const fromCrs = crs(from, 'from');
-  // No `to`: every departure from that station, whatever the destination.
-  const toCrs = to == null ? null : crs(to, 'to');
+  const toCrs = crs(to, 'to');
 
   const { base, key } = credentials();
   const url = new URL(`${base}/GetDepBoardWithDetails/${fromCrs}`);
-  if (toCrs !== null) {
-    url.searchParams.set('filterCrs', toCrs);
-    url.searchParams.set('filterType', 'to');
-  }
+  url.searchParams.set('filterCrs', toCrs);
+  url.searchParams.set('filterType', 'to');
   // LDBWS maximums: 9 rows, 120 minutes ahead.
   url.searchParams.set('numRows', '9');
   url.searchParams.set('timeWindow', '120');
