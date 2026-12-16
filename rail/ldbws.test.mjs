@@ -41,6 +41,7 @@ test('HML to EUS: normalises each service to the agreed shape', async () => {
     delayReason: null,
     cancelReason: null,
     operator: 'London Northwestern Railway',
+    destinationName: 'London Euston',
   });
   assert.equal(board.services[1].delayReason, 'Signalling fault near Watford Junction');
   assert.equal(board.services[2].cancelled, true);
@@ -71,6 +72,19 @@ test('calls GetDepBoardWithDetails with filterCrs/filterType=to and x-apikey', a
   assert.equal(url.searchParams.get('timeWindow'), '120');
   assert.equal(calls[0].init.headers['x-apikey'], KEY);
   assert.equal(calls[0].url.includes(KEY), false);
+});
+
+test('no `to` means every departure: no filter params, destination kept', async () => {
+  const { impl, calls } = fakeFetch({
+    crs: 'EUS',
+    trainServices: [{ serviceID: 'X1', std: '22:15', etd: 'On time', destination: [{ locationName: 'Milton Keynes Central', crs: 'MKC' }] }],
+  });
+  const board = await getBoard({ from: 'EUS', fetchImpl: impl });
+  const url = new URL(calls[0].url);
+  assert.equal(url.searchParams.get('filterCrs'), null);
+  assert.equal(url.searchParams.get('filterType'), null);
+  assert.equal(board.filterCrs, null);
+  assert.equal(board.services[0].destinationName, 'Milton Keynes Central');
 });
 
 test('empty board gives an empty service list', async () => {

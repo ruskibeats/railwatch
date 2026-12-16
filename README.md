@@ -13,7 +13,7 @@ checkout: it needs root for the SSH hop to caddy and to read
 
 | Gate | Rule |
 | --- | --- |
-| window | weekdays 07:00-10:00 HML→EUS, 16:00-19:00 EUS→HML (Europe/London), half-open |
+| window | weekdays 07:00-10:00 HML→EUS, 16:00-19:00 EUS→HML, 22:00-24:00 EUS→every destination (Europe/London), half-open |
 | weekend | no poll |
 | bank holiday | no poll (gov.uk `england-and-wales`, cached daily) |
 | off date | no poll (`off:` in `/etc/uclh-rail/config.json`) |
@@ -38,7 +38,7 @@ booked time (a cancellation still alerts: it is the fallback train).
 ## Config and secrets
 
 - `/etc/uclh-rail/ldbws.env` (root 600): `LDBWS_URL`, `LDBWS_KEY`. Never logged or committed.
-- `/etc/uclh-rail/config.json` (root 600, from `config.example.json`): WhatsApp number,
+- `/etc/uclh-rail/config.json` (root 600, from `config.example.json`): WhatsApp number or list of numbers (`to`),
   `off:` dates, publish/state dirs, caddy notify settings. Never committed.
 - State (`/var/lib/uclh-rail`) and published output (`/srv/estate/publish/rail/board.json`)
   are never committed.

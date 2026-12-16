@@ -1,5 +1,7 @@
 {
   "to": "<russell whatsapp number, digits only>",
+  "nightDates": [],
+  "nightTo": "<tom whatsapp number, digits only>",
   "off": [],
   "publishDir": "/srv/estate/publish/rail",
   "stateDir": "/var/lib/uclh-rail",
